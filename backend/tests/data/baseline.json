@@ -1,0 +1,10 @@
+{
+  "dialogue_fr": {
+    "wer": 0.0,
+    "errors": 0,
+    "reference_words": 86,
+    "speaker_accuracy": 1.0,
+    "whisper_model": "bofenghuang/whisper-large-v3-french",
+    "date": "2026-11-02"
+  }
+}

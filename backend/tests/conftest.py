@@ -23,6 +23,16 @@ def ffmpeg(*args: str) -> None:
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *args], check=True)
 
 
+@pytest.fixture(scope="session")
+def pipeline():
+    """The real pipeline, shared by every `models` test so each model loads once."""
+    from app.pipeline.hardware import detect_device
+    from app.pipeline.runner import LocalModels, TranscriptionPipeline
+
+    settings = get_settings()
+    return TranscriptionPipeline(LocalModels(settings, detect_device(settings.device)))
+
+
 @pytest.fixture
 def tone(tmp_path: Path):
     """Factory: a stereo 44.1 kHz sine wave encoded with the given ffmpeg arguments."""

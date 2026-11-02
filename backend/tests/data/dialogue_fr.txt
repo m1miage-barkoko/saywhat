@@ -1,0 +1,8 @@
+[00:00:00] Speaker 1: Bonjour Claire, alors pour la livraison de mardi, on en est où ?
+[00:00:04] Speaker 2: Bonjour. Oui, il faudra prévoir 2 palettes, et le camion arrive vers 10 heures.
+[00:00:10] Speaker 1: D'accord. Est-ce que le client a confirmé l'adresse du nouvel entrepôt ?
+[00:00:14] Speaker 2: Pas encore. Je l'appelle cet après-midi et je vous envoie un mail.
+[00:00:18] Speaker 1: Parfait. N'oubliez pas la facture, le montant est de 1200 euros.
+[00:00:23] Speaker 2: C'est noté. On se rappelle jeudi pour faire le point.
+[00:00:27] Speaker 1: Très bien, merci et bonne journée.
+[00:00:30] Speaker 2: Merci, à jeudi.

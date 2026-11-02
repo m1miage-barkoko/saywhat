@@ -23,16 +23,6 @@ EXPECTED_TURNS = [
 ]  # fmt: skip
 
 
-@pytest.fixture(scope="module")
-def pipeline():
-    from app.config import get_settings
-    from app.pipeline.hardware import detect_device
-    from app.pipeline.runner import LocalModels, TranscriptionPipeline
-
-    settings = get_settings()
-    return TranscriptionPipeline(LocalModels(settings, detect_device(settings.device)))
-
-
 def run(pipeline, tmp_path, **options):
     try:
         return pipeline.run(DIALOGUE, tmp_path, ProcessingOptions(**options))

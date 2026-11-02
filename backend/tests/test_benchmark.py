@@ -1,0 +1,34 @@
+import pytest
+
+from app import benchmark
+from app.evaluation import Score
+
+ACCEPTED = {"wer": 0.05, "speaker_accuracy": 0.9}
+
+
+def test_cases_are_recordings_with_a_reference(tmp_path):
+    for name in ("a.m4a", "a.txt", "b.mp3", "notes.txt", "c.wav", "c.txt", "baseline.json"):
+        (tmp_path / name).touch()
+
+    assert [case.name for case in benchmark.find_cases(tmp_path)] == ["a", "c"]
+
+
+@pytest.mark.parametrize(
+    ("errors", "speaker_accuracy", "problems"),
+    [
+        (5, 0.9, 0),  # same scores
+        (3, 0.95, 0),  # better
+        (5, 0.897, 0),  # within the tolerance
+        (6, 0.9, 1),  # one more error in 100 words
+        (5, 0.8, 1),
+        (6, None, 2),
+    ],
+)
+def test_regressions(errors, speaker_accuracy, problems):
+    result = Score(reference_words=100, errors=errors, speaker_accuracy=speaker_accuracy)
+
+    assert len(benchmark.regressions(result, ACCEPTED)) == problems
+
+
+def test_no_baseline_means_no_regression():
+    assert benchmark.regressions(Score(100, 50, 0.1), None) == []
