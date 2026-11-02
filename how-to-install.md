@@ -160,6 +160,21 @@ Everything is saved in the `saywhat` folder, under `data/cli/` then the name of 
 uv run python -m app.pipeline --speakers 3
 ```
 
+**Tip:** if SayWhat misspells a name or a technical word, write its right spelling in a text file and put the file in the `data/vocabulary` folder, inside the `saywhat` folder (create it the first time). Every transcription then uses it. One term per line, or a past mistake followed by its fix:
+
+```text
+Kowalczyk
+Signati -> Sygnatis
+```
+
+In TextEdit, choose **Format → Make Plain Text** before saving, and give the file a name ending in `.txt`.
+
+You can also describe the conversation in a sentence or two, then drag your recording as in point 3:
+
+```bash
+uv run python -m app.pipeline --context "Appel avec madame Kowalczyk au sujet de la migration de l'ERP"
+```
+
 ## Next time you use SayWhat
 
 Nothing needs to be installed again, and no internet connection is needed:

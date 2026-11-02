@@ -14,12 +14,17 @@ SayWhat keeps as much as possible **inside the project folder**. A few tools can
 | `data/bin/` | DeepFilterNet noise reduction program | about 30 MB |
 | `data/cache/` | Matplotlib font cache | < 1 MB |
 | `data/cli/` | command-line results (converted audio, JSON and text) | depends on use: about 230 MB per hour of audio (the two WAV files) |
+| `data/vocabulary/` | your vocabulary files, if you created the folder | a few KB |
+| `data/benchmark/` | your reference recordings and transcripts, if you created the folder | the size of the recordings |
+| `data/benchmark-results/` | transcripts and audio produced by the benchmark | about 230 MB per hour of audio |
 | `backend/.pytest_cache/`, `backend/.ruff_cache/`, `__pycache__/` folders | test, lint and Python bytecode caches | a few MB |
 | `.env` | your settings and the Hugging Face token | — |
 
 To remove a single model, delete its folder `data/models/huggingface/hub/models--<author>--<name>` (or `data/models/ctranslate2/<author>--<name>`). `uv run python -m app.download_models` downloads it again if it is needed later.
 
-To free space without uninstalling, you can delete `data/cli/` (old command-line results) and the cache folders listed above at any time: they are recreated when needed.
+`data/vocabulary/` and `data/benchmark/` hold files you wrote: copy them elsewhere before removing the project if you want to keep them.
+
+To free space without uninstalling, you can delete `data/cli/` (old command-line results), `data/benchmark-results/` and the cache folders listed above at any time: they are recreated when needed.
 
 SayWhat redirects the Hugging Face, PyTorch, NLTK and Matplotlib caches to `data/` (`Settings.use_local_model_dirs` in `backend/app/config.py`): it writes **nothing** to `~/.cache/huggingface`, `~/.cache/torch`, `~/nltk_data` or `~/.matplotlib`.
 
