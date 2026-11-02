@@ -1,0 +1,29 @@
+# Roadmap
+
+What SayWhat does today, what comes next, and the ideas kept for later. Accuracy comes before speed: a feature only ships if the non-regression benchmark shows no loss of accuracy.
+
+## Done
+
+- **Milestone 1: command-line pipeline.** Conversion, noise reduction, diarization, transcription, word alignment and speaker attribution, all local. Results saved as JSON and as text, with and without speakers.
+- **Non-regression benchmark.** Reference recordings with corrected transcripts; every version is scored (word error rate and speaker accuracy) against the last accepted scores.
+- **Context and vocabulary.** A short description of the conversation and lists of correctly spelled words (names, places, jargon), given as text, files or a folder, so the model spells them right.
+
+## Next
+
+- **Milestone 2: local API, background job queue and SQLite database.**
+- **Milestones 3 to 6: web interface, transcript editing, exports, search, Linux and Windows testing.**
+
+## Future issues
+
+Kept for later, roughly in order of value.
+
+- **Words at a change of speaker.** A word right at a turn change can go to the previous speaker: on `vocabulary_fr`, "Divalto ?" is given to the wrong person (speaker accuracy 98.5%). Worth investigating in the speaker attribution step.
+- **Learn from corrections.** Once transcripts can be edited (milestone 3), turn recurring corrections into vocabulary automatically.
+- **Recognise known voices.** Keep the voice fingerprint of each named speaker and name them automatically in new recordings.
+- **Apply corrections as replacements.** Use the `wrong -> right` lines of the vocabulary files to fix the text after transcription, not only as hints to the model.
+- **Pick the most relevant vocabulary.** The model reads about 220 tokens of prompt, about 50 rare words; beyond that, the last terms are left out. Choosing the terms that fit each recording would remove the limit.
+- **Watch folder.** Drop a recording into a folder and find its transcript in a results folder, with no command to type.
+- **Google Drive (optional).** Point the watch folder at a Google Drive folder synced by Google Drive for desktop, so recordings uploaded from a phone come back as transcripts. Needs the watch folder; the Mac must be on and awake.
+- **Video files.** Accept `.mp4` and `.mov` recordings.
+- **Fine-tune the transcription model on corrected recordings.** Heavy on a laptop and risky with only a few hours of audio: only worth it with a large set of corrected transcripts.
+- **Local language-model post-correction.** A small local model rereads the transcript with the vocabulary. Heavy, and it can invent text.
