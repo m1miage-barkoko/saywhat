@@ -1,8 +1,15 @@
 # SayWhat
 
-**Local** transcription of French conversations, with speaker separation.
+**Local** transcription of French conversations, with optional speaker separation.
 
-Give it a phone recording (m4a, mp3, amr…) and SayWhat returns readable text where each voice is identified (`Speaker 1`, `Speaker 2`…):
+Give it a phone recording (m4a, mp3, wav…) and SayWhat returns its text, one sentence per line:
+
+```
+[00:00:00] Bonjour Claire, alors pour la livraison de mardi, on en est où ?
+[00:00:04] Bonjour, oui, il faudra prévoir 2 palettes, et le camion arrive vers 10 heures.
+```
+
+With `--diarize`, it also tells the voices apart (`Speaker 1`, `Speaker 2`…):
 
 ```
 [00:00:00] Speaker 1: Bonjour Claire, alors pour la livraison de mardi, on en est où ?
@@ -88,24 +95,34 @@ The text is printed in the terminal. Everything is saved in `data/cli/<file name
 | File | Contents |
 |---|---|
 | `transcript.json` | the full result: words, timestamps, speakers |
-| `transcript.txt` | the text as printed, one line per speaker turn with timestamp and speaker |
-| `transcript_plain.txt` | the words only, one paragraph per speaker turn |
+| `transcript.txt` | the text as printed: one line per sentence with its timestamp (per speaker turn, with the speaker, with `--diarize`) |
+| `transcript_plain.txt` | the words only: one sentence per line (one paragraph per speaker turn with `--diarize`) |
 | `audio.wav`, `audio_denoised.wav` | the converted and denoised audio, to compare them |
 
 The original file is never modified.
 
 | Option | Effect |
 |---|---|
-| `--speakers 3` | exact number of speakers, if known (greatly improves separation) |
+| `--diarize` | separate the speakers (who said what). Off by default: the text is the same, and it adds about 7 min per 1 h 30 |
+| `--speakers 3` | separate the speakers, knowing their exact number (greatly improves separation) |
 | `--min-speakers 2 --max-speakers 4` | or a range |
 | `--no-denoise` | skip noise reduction (it sometimes makes transcription worse) |
 | `--model large-v3-turbo` | another transcription model (see below) |
-| `--no-diarize` | do not separate the speakers (faster) |
 | `-o result.json` | where to write the JSON (the `.txt` files go next to it) |
 | `--context "Appel avec madame Kowalczyk au sujet de l'ERP"` | describe the conversation: topic, people, places (see below) |
 | `--context-file context.txt` | the same, read from a file |
 | `--vocab words.txt` | right spellings of names and rare words: a file or a folder, repeatable |
 | `--no-vocabulary-folder` | ignore the vocabulary folder for this run |
+
+## Which recording format?
+
+SayWhat converts every file to 16 kHz mono before transcribing, so what matters is how much the recording lost when it was made:
+
+- **Best**: lossless files, WAV or FLAC, or the iPhone Voice Memos "Lossless" audio quality setting. Any sample rate of 16 kHz or more; mono is fine.
+- **Very good**: AAC (`.m4a`) or MP3 at 128 kbit/s or more, as most phone recorders produce.
+- **Avoid**: AMR and 3GP (phone-call codecs that cut everything above 4 kHz), and MP3 or AAC below 64 kbit/s.
+
+The format barely changes the speed: decoding takes about a minute for 1 h 30, whatever the format. The recording conditions matter more than the format: phone close to the speakers, quiet room, no music.
 
 ## Context and vocabulary
 
@@ -150,10 +167,10 @@ The prompt actually used is saved in `transcript.json` (`info.prompt`).
 |---|---|---|
 | Conversion | 1 min | 1 min |
 | Noise reduction | 4 min | 4 min |
-| Diarization (GPU) | 7 min | 7 min |
 | Transcription | 20 min | ≈ 36 min (estimated at ×2.5) |
 | Word alignment | 2 min | 2 min |
-| **Total** | **34 min** | **≈ 50 min** (estimate) |
+| **Total** | **27 min** | **≈ 43 min** (estimate) |
+| Speaker separation (GPU), only with `--diarize` | + 7 min | + 7 min |
 
 Measured peak memory: 5 GB. The default model stays the most accurate one: accuracy comes before speed. For a faster result on a given file: `--model large-v3-turbo`.
 
@@ -168,7 +185,7 @@ original.m4a ─ffmpeg─► audio.wav (16 kHz mono, loudness normalised)
      └─ffmpeg 48 kHz─► DeepFilterNet3 ─► audio_denoised.wav
                                               │
           ┌───────────────────────────────────┴───────────────────────┐
-  pyannote community-1                            faster-whisper (WhisperX, VAD + batches)
+  pyannote community-1 (--diarize)                faster-whisper (WhisperX, VAD + batches)
   who speaks when (exclusive diarization)                     │
           │                                       wav2vec2: timestamp for each word
           └──────────────► word → speaker attribution ◄───────┘

@@ -2,7 +2,7 @@
 
 This guide installs SayWhat without needing to know Git or programming: you only copy a few commands into the Terminal.
 
-SayWhat turns a recording of a conversation in French into written text, and shows who said what. Everything happens on your own computer: your recordings are never sent anywhere.
+SayWhat turns a recording of a conversation in French into written text, and can also tell who said what. Everything happens on your own computer: your recordings are never sent anywhere.
 
 ## Contents
 
@@ -146,15 +146,15 @@ The token is no longer needed after this: you can delete it from `.env` and revo
 
 3. Drag your recording onto the Terminal window, then press **Enter**.
 
-SayWhat shows its progress step by step. On a MacBook Air M4, a recording of 1 h 30 takes about 50 minutes. You can keep using your Mac, but leave the Terminal open.
+SayWhat shows its progress step by step. On a MacBook Air M4, a recording of 1 h 30 takes about 45 minutes. You can keep using your Mac, but leave the Terminal open.
 
-When it is done, the conversation is shown in the Terminal, one line per speaker:
+When it is done, the text is shown in the Terminal, one line per sentence:
 
-![Terminal showing a finished transcription with Speaker 1 and Speaker 2](docs/images/how-to-install/11-transcription-result.png)
+![Terminal showing a finished transcription, one timestamped line per sentence](docs/images/how-to-install/11-transcription-result.png)
 
 Everything is saved in the `saywhat` folder, under `data/cli/` then the name of your recording: the text with speakers (`transcript.txt`) and the text alone (`transcript_plain.txt`).
 
-**Tip:** if you know how many people speak, say so: the speaker separation is more reliable. For example, for 3 people:
+**Tip:** to know who said what, add `--diarize` (about 7 more minutes for 1 h 30). If you know how many people speak, give their number instead: the separation is more reliable. For example, for 3 people:
 
 ```bash
 uv run python -m app.pipeline --speakers 3
