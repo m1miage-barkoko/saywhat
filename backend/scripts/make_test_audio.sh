@@ -1,22 +1,26 @@
 #!/usr/bin/env bash
-# Regenerates tests/data/dialogue_fr.m4a: a ~30 s French dialogue between two
-# synthetic voices, with light background noise, encoded like a phone recording.
+# Regenerates the bundled test recordings: French dialogues between two synthetic
+# voices, with light background noise, encoded like a phone recording.
+#
+#   tests/data/dialogue_fr.m4a     ~32 s, everyday words
+#   tests/data/vocabulary_fr.m4a   ~27 s, rare names and jargon (context and vocabulary)
+#
+# Usage: scripts/make_test_audio.sh [dialogue|vocabulary]   (default: both)
 #
 # Requires macOS (`say` with the French voices "Thomas" and "Amélie") and ffmpeg.
-# The generated file is committed, so other platforms never need to run this.
-# To test with a real recording instead, drop any 2-speaker French file into
-# tests/data/ and point the end-to-end test at it (see tests/test_pipeline_e2e.py).
+# The generated files are committed, so other platforms never need to run this.
+# Each has a reference transcript next to it (same name, .txt); to benchmark real
+# recordings, see app/benchmark.py.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-out="tests/data/dialogue_fr.m4a"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 voice_a="Thomas"   # fr_FR, male
 voice_b="Amélie"   # fr_CA, female
 
-lines=(
+dialogue_lines=(
   "A|Bonjour Claire, alors pour la livraison de mardi, on en est où ?"
   "B|Bonjour. Oui, il faudra prévoir deux palettes, et le camion arrive vers dix heures."
   "A|D'accord. Est-ce que le client a confirmé l'adresse du nouvel entrepôt ?"
@@ -27,27 +31,51 @@ lines=(
   "B|Merci, à jeudi."
 )
 
-concat_list="$tmp/list.txt"
-: > "$concat_list"
-# 0.5 s of silence between turns, like a natural conversation.
-ffmpeg -nostdin -loglevel error -f lavfi -i anullsrc=r=22050:cl=mono -t 0.5 "$tmp/pause.wav"
-i=0
-for entry in "${lines[@]}"; do
-  speaker="${entry%%|*}"
-  text="${entry#*|}"
-  voice="$voice_a"; [[ "$speaker" == "B" ]] && voice="$voice_b"
-  say -v "$voice" -o "$tmp/$i.aiff" "$text"
-  ffmpeg -nostdin -loglevel error -i "$tmp/$i.aiff" -ar 22050 -ac 1 "$tmp/$i.wav"
-  printf "file '%s'\nfile '%s'\n" "$tmp/$i.wav" "$tmp/pause.wav" >> "$concat_list"
-  i=$((i + 1))
-done
+vocabulary_lines=(
+  "A|Bonjour madame Kowalczyk, c'est Ophélie, de chez Sygnatis."
+  "B|Bonjour Ophélie. Vous appelez pour la migration vers Divalto ?"
+  "A|Oui, le WMS doit être branché sur l'EDI avant la fin du mois."
+  "B|D'accord, je préviens monsieur Tchakaloff, à l'entrepôt de Vénissieux."
+  "A|Parfait. Envoyez-moi la liste des SKU et le fichier Kardex par mail."
+  "B|Entendu, je vous l'envoie ce soir avec le devis de Manutan."
+)
 
-ffmpeg -nostdin -loglevel error -f concat -safe 0 -i "$concat_list" "$tmp/dialogue.wav"
-# Mix in pink noise (street/office hum) ~25 dB below the voices, then encode as
-# 44.1 kHz mono AAC — what a phone voice recorder typically produces.
-ffmpeg -nostdin -loglevel error -y -i "$tmp/dialogue.wav" \
-  -f lavfi -i "anoisesrc=color=pink:amplitude=0.04:seed=42" \
-  -filter_complex "[0:a][1:a]amix=inputs=2:duration=first:normalize=0[a]" -map "[a]" \
-  -ar 44100 -ac 1 -c:a aac -b:a 64k "$out"
+# make_dialogue OUTPUT NOISE_SEED "A|line" "B|line"…
+make_dialogue() {
+  local out="$1" seed="$2"
+  shift 2
+  local dir
+  dir="$(mktemp -d "$tmp/dialogue.XXXX")"
+  local concat_list="$dir/list.txt"
+  : > "$concat_list"
+  # 0.5 s of silence between turns, like a natural conversation.
+  ffmpeg -nostdin -loglevel error -f lavfi -i anullsrc=r=22050:cl=mono -t 0.5 "$dir/pause.wav"
+  local i=0 entry speaker text voice
+  for entry in "$@"; do
+    speaker="${entry%%|*}"
+    text="${entry#*|}"
+    voice="$voice_a"; [[ "$speaker" == "B" ]] && voice="$voice_b"
+    say -v "$voice" -o "$dir/$i.aiff" "$text"
+    ffmpeg -nostdin -loglevel error -i "$dir/$i.aiff" -ar 22050 -ac 1 "$dir/$i.wav"
+    printf "file '%s'\nfile '%s'\n" "$dir/$i.wav" "$dir/pause.wav" >> "$concat_list"
+    i=$((i + 1))
+  done
 
-echo "Written: $out ($(ffprobe -v error -show_entries format=duration -of csv=p=0 "$out") s)"
+  ffmpeg -nostdin -loglevel error -f concat -safe 0 -i "$concat_list" "$dir/dialogue.wav"
+  # Mix in pink noise (street/office hum) ~25 dB below the voices, then encode as
+  # 44.1 kHz mono AAC — what a phone voice recorder typically produces.
+  ffmpeg -nostdin -loglevel error -y -i "$dir/dialogue.wav" \
+    -f lavfi -i "anoisesrc=color=pink:amplitude=0.04:seed=$seed" \
+    -filter_complex "[0:a][1:a]amix=inputs=2:duration=first:normalize=0[a]" -map "[a]" \
+    -ar 44100 -ac 1 -c:a aac -b:a 64k "$out"
+
+  echo "Written: $out ($(ffprobe -v error -show_entries format=duration -of csv=p=0 "$out") s)"
+}
+
+what="${1:-all}"
+if [[ "$what" == "all" || "$what" == "dialogue" ]]; then
+  make_dialogue tests/data/dialogue_fr.m4a 42 "${dialogue_lines[@]}"
+fi
+if [[ "$what" == "all" || "$what" == "vocabulary" ]]; then
+  make_dialogue tests/data/vocabulary_fr.m4a 7 "${vocabulary_lines[@]}"
+fi

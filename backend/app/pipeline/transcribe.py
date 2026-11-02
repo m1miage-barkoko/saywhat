@@ -6,6 +6,7 @@ is much faster on long recordings and far less prone to Whisper's "hallucination
 loops" over silences or background noise.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -35,15 +36,32 @@ class WhisperXTranscriber:
             local_files_only=True,
         )
 
+    def prompt_fits(self, prompt: str) -> bool:
+        # Whisper reads at most half its 448-token window, minus one, as prompt.
+        # faster-whisper silently keeps only the END of a longer prompt, which
+        # would cut the context: callers check first (context.build_prompt).
+        limit = self._pipeline.model.max_length // 2 - 1
+        return len(self._pipeline.tokenizer.encode(" " + prompt.strip())) <= limit
+
     def transcribe(
-        self, audio: np.ndarray, progress: ProgressCallback | None = None
+        self,
+        audio: np.ndarray,
+        progress: ProgressCallback | None = None,
+        prompt: str | None = None,
     ) -> list[RawSegment]:
-        result = self._pipeline.transcribe(
-            audio,
-            batch_size=self._batch_size,
-            language=LANGUAGE,
-            progress_callback=(lambda pct: progress(pct / 100)) if progress else None,
-        )
+        # The prompt is an option of the loaded model: set it for this recording
+        # only. WhisperX gives it to every ~30 s chunk.
+        options = self._pipeline.options
+        self._pipeline.options = replace(options, initial_prompt=prompt)
+        try:
+            result = self._pipeline.transcribe(
+                audio,
+                batch_size=self._batch_size,
+                language=LANGUAGE,
+                progress_callback=(lambda pct: progress(pct / 100)) if progress else None,
+            )
+        finally:
+            self._pipeline.options = options
         return [
             RawSegment(start=seg["start"], end=seg["end"], text=seg["text"].strip())
             for seg in result["segments"]

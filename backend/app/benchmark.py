@@ -4,7 +4,10 @@
 
 FOLDER (default: data/benchmark/) holds each recording next to its reference,
 with the same name: `meeting.m4a` and `meeting.txt`, what was really said
-(usually a corrected transcript.txt). `baseline.json` in the same folder keeps
+(usually a corrected transcript.txt). Optional, same name too: `meeting.context.txt`
+and `meeting.vocab.txt`, the context and vocabulary given for that recording (the
+vocabulary folder is not used, so scores only change when the code or these
+files do). `baseline.json` in the same folder keeps
 the accepted scores: the run fails (exit code 1) when a recording scores worse,
 and --update-baseline accepts the new scores.
 
@@ -23,6 +26,7 @@ from pathlib import Path
 from app import privacy
 from app.config import get_settings
 from app.evaluation import Score, score
+from app.pipeline.context import read_vocabulary
 from app.pipeline.convert import SUPPORTED_EXTENSIONS
 from app.pipeline.errors import PipelineError
 from app.pipeline.model_registry import WHISPER_MODELS
@@ -41,6 +45,14 @@ class Case:
     audio: Path
     reference: Path
 
+    @property
+    def context_file(self) -> Path:
+        return self.audio.with_name(f"{self.name}.context.txt")
+
+    @property
+    def vocabulary_file(self) -> Path:
+        return self.audio.with_name(f"{self.name}.vocab.txt")
+
 
 def find_cases(folder: Path) -> list[Case]:
     """Every recording of `folder` that has a reference transcript with the same name."""
@@ -53,7 +65,18 @@ def find_cases(folder: Path) -> list[Case]:
 
 def run_case(pipeline, case: Case, work_dir: Path, whisper_model: str | None = None) -> Score:
     """Transcribe `case` like a normal run, keep its transcript.txt in `work_dir`, and score it."""
-    result = pipeline.run(case.audio, work_dir, ProcessingOptions(whisper_model=whisper_model))
+    options = ProcessingOptions(
+        whisper_model=whisper_model,
+        context=(
+            case.context_file.read_text(encoding="utf-8-sig")
+            if case.context_file.is_file()
+            else None
+        ),
+        vocabulary=(
+            read_vocabulary(case.vocabulary_file) if case.vocabulary_file.is_file() else []
+        ),
+    )
+    result = pipeline.run(case.audio, work_dir, options)
     (work_dir / "transcript.txt").write_text(
         format_transcript(result.transcript) + "\n", encoding="utf-8"
     )

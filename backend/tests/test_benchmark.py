@@ -32,3 +32,13 @@ def test_regressions(errors, speaker_accuracy, problems):
 
 def test_no_baseline_means_no_regression():
     assert benchmark.regressions(Score(100, 50, 0.1), None) == []
+
+
+def test_a_case_can_bring_its_own_context_and_vocabulary(tmp_path):
+    for name in ("call.m4a", "call.txt", "call.context.txt", "call.vocab.txt"):
+        (tmp_path / name).touch()
+
+    [case] = benchmark.find_cases(tmp_path)
+
+    assert case.context_file == tmp_path / "call.context.txt"
+    assert case.vocabulary_file == tmp_path / "call.vocab.txt"

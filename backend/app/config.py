@@ -42,6 +42,13 @@ class Settings(BaseSettings):
     # DeepFilterNet attenuation limit in dB. None = full noise removal; a lower
     # value (e.g. 20) keeps a bit of background and causes fewer artefacts.
     denoise_atten_lim_db: float | None = None
+    # Vocabulary used for every transcription (.txt files, see pipeline/context.py).
+    # None = data/vocabulary, used only if it exists.
+    vocabulary_dir: Path | None = None
+
+    @property
+    def vocabulary_folder(self) -> Path:
+        return self.vocabulary_dir or self.data_dir / "vocabulary"
 
     @property
     def models_dir(self) -> Path:

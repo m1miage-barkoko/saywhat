@@ -41,8 +41,15 @@ class Diarizer(Protocol):
 class Transcriber(Protocol):
     name: str
 
+    def prompt_fits(self, prompt: str) -> bool:
+        """Whether `prompt` (context and vocabulary) fits in what the model reads."""
+        ...
+
     def transcribe(
-        self, audio: np.ndarray, progress: ProgressCallback | None = None
+        self,
+        audio: np.ndarray,
+        progress: ProgressCallback | None = None,
+        prompt: str | None = None,
     ) -> list[RawSegment]: ...
 
 

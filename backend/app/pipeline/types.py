@@ -10,6 +10,8 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
+MAX_CONTEXT_CHARS = 300  # a sentence or two: about 110 tokens, so the vocabulary keeps room
+
 
 @dataclass(frozen=True, slots=True)
 class SpeakerTurn:
@@ -73,6 +75,8 @@ class ProcessingInfo(BaseModel):
     denoised: bool
     created_at: datetime
     step_seconds: dict[str, float] = Field(default_factory=dict)
+    # Context and vocabulary exactly as given to the transcription model.
+    prompt: str | None = None
 
 
 class Transcript(BaseModel):
@@ -100,6 +104,20 @@ class ProcessingOptions(BaseModel):
     min_speakers: int | None = Field(default=None, ge=1)
     max_speakers: int | None = Field(default=None, ge=1)
     whisper_model: str | None = None  # None = default from settings
+    # Topic, people, places: a sentence or two that guide the transcription (context.py).
+    context: str | None = None
+    # Correct spellings of rare words (names, places, jargon), most important first.
+    vocabulary: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check_context(self) -> Self:
+        if self.context and len(self.context.strip()) > MAX_CONTEXT_CHARS:
+            raise ValueError(
+                f"The context is too long ({len(self.context.strip())} characters, "
+                f"{MAX_CONTEXT_CHARS} at most): keep it to a sentence or two, "
+                "and put lists of words in the vocabulary."
+            )
+        return self
 
     @model_validator(mode="after")
     def _check_speaker_counts(self) -> Self:

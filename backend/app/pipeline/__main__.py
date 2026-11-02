@@ -4,7 +4,8 @@
 
 Prints the speaker-labelled transcript on stdout, progress on stderr, and writes
 the full result (words, timestamps, speakers) as JSON, plus the transcript as
-text with and without speakers.
+text with and without speakers. --context and --vocab help the model with the
+topic and the spelling of rare words (see context.py).
 """
 
 import argparse
@@ -16,7 +17,8 @@ from typing import TextIO
 from pydantic import ValidationError
 
 from app import privacy
-from app.config import get_settings
+from app.config import Settings, get_settings
+from app.pipeline.context import merge_terms, read_vocabulary
 from app.pipeline.errors import PipelineError
 from app.pipeline.model_registry import WHISPER_MODELS
 from app.pipeline.runner import STEP_LABELS, STEPS, LocalModels, TranscriptionPipeline
@@ -33,6 +35,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        context = (
+            args.context_file.read_text(encoding="utf-8-sig") if args.context_file else args.context
+        )
+        vocabulary, vocabulary_sources = _vocabulary(args, settings)
+    except (OSError, PipelineError) as exc:
+        parser.error(str(exc))
+
+    try:
         options = ProcessingOptions(
             denoise=not args.no_denoise,
             diarize=not args.no_diarize,
@@ -40,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
             min_speakers=args.min_speakers,
             max_speakers=args.max_speakers,
             whisper_model=args.model,
+            context=context,
+            vocabulary=vocabulary,
         )
     except ValidationError as exc:
         parser.error("; ".join(err["msg"].removeprefix("Value error, ") for err in exc.errors()))
@@ -56,6 +68,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"Hardware: {device.description}", file=sys.stderr)
     print(f"Model: {options.whisper_model or settings.whisper_model}", file=sys.stderr)
+    if options.context:
+        print(f"Context: {options.context.strip()}", file=sys.stderr)
+    if vocabulary:
+        sources = ", ".join(vocabulary_sources)
+        print(f"Vocabulary: {len(vocabulary)} term(s) from {sources}", file=sys.stderr)
 
     work_dir = args.work_dir or settings.data_dir / "cli" / args.input.stem
     skipped = {"denoise"} if args.no_denoise else set()
@@ -75,6 +92,15 @@ def main(argv: list[str] | None = None) -> int:
         progress.interrupt()
         print("Interrupted.", file=sys.stderr)
         return 130
+
+    if dropped := result.dropped_vocabulary:
+        shown = ", ".join(dropped[:10]) + (", …" if len(dropped) > 10 else "")
+        print(
+            f"Warning: the vocabulary is longer than the model can read; "
+            f"{len(dropped)} term(s) were left out: {shown}. "
+            "Put the most important terms first, or keep one vocabulary per topic.",
+            file=sys.stderr,
+        )
 
     transcript = result.transcript
     output = args.output or work_dir / "transcript.json"
@@ -136,7 +162,35 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--device", choices=["auto", "cuda", "mps", "cpu"], help="force the hardware to use"
     )
+    context = parser.add_mutually_exclusive_group()
+    context.add_argument(
+        "--context", help="topic, people, places: a sentence or two that guide the transcription"
+    )
+    context.add_argument("--context-file", type=Path, help="the same, read from a text file")
+    parser.add_argument(
+        "--vocab",
+        type=Path,
+        action="append",
+        help="vocabulary file, or folder of .txt files (repeatable): correct spellings of "
+        "names and rare words",
+    )
+    parser.add_argument(
+        "--no-vocabulary-folder",
+        action="store_true",
+        help="do not use the vocabulary folder (data/vocabulary or SAYWHAT_VOCABULARY_DIR)",
+    )
     return parser
+
+
+def _vocabulary(args: argparse.Namespace, settings: Settings) -> tuple[list[str], list[str]]:
+    """Terms from --vocab first (the most specific), then from the vocabulary folder."""
+    paths = list(args.vocab or [])
+    folder = settings.vocabulary_folder
+    if not args.no_vocabulary_folder and folder.is_dir():
+        paths.append(folder)
+    groups = [read_vocabulary(path) for path in paths]
+    used = [path.name for path, terms in zip(paths, groups, strict=True) if terms]
+    return merge_terms(*groups), used
 
 
 class _ConsoleProgress:

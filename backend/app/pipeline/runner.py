@@ -11,7 +11,7 @@ import sys
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -19,6 +19,7 @@ from app.config import Settings
 from app.pipeline import convert, model_registry
 from app.pipeline.assign_speakers import attribute_speakers, number_speakers
 from app.pipeline.base import Aligner, Denoiser, Diarizer, ProgressCallback, Transcriber
+from app.pipeline.context import build_prompt
 from app.pipeline.denoise import DEEPFILTER_SAMPLE_RATE
 from app.pipeline.errors import ModelNotAvailableError
 from app.pipeline.hardware import DeviceProfile
@@ -43,6 +44,8 @@ class PipelineResult:
     transcript: Transcript
     audio_path: Path  # 16 kHz, normalised, not denoised
     denoised_audio_path: Path | None  # 16 kHz, normalised, denoised
+    # Vocabulary terms left out because the model's prompt was full.
+    dropped_vocabulary: list[str] = field(default_factory=list)
 
 
 class LocalModels:
@@ -154,7 +157,9 @@ class TranscriptionPipeline:
             )
 
         with step("transcribe") as progress:
-            raw_segments = self.models.transcriber(model_id).transcribe(audio, progress)
+            transcriber = self.models.transcriber(model_id)
+            prompt = build_prompt(options.context, options.vocabulary, transcriber.prompt_fits)
+            raw_segments = transcriber.transcribe(audio, progress, prompt=prompt.text)
 
         with step("align") as progress:
             sentences = self.models.aligner().align(raw_segments, audio, progress)
@@ -173,12 +178,14 @@ class TranscriptionPipeline:
                 denoised=options.denoise,
                 created_at=datetime.now(UTC),
                 step_seconds=timings,
+                prompt=prompt.text,
             ),
         )
         return PipelineResult(
             transcript=transcript,
             audio_path=clean_wav,
             denoised_audio_path=denoised_wav if options.denoise else None,
+            dropped_vocabulary=prompt.dropped,
         )
 
     def _denoise(self, src: Path, dst: Path, work_dir: Path) -> None:

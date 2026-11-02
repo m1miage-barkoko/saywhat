@@ -1,0 +1,6 @@
+Speaker 1: Bonjour madame Kowalczyk, c'est Ophélie, de chez Sygnatis.
+Speaker 2: Bonjour Ophélie. Vous appelez pour la migration vers Divalto ?
+Speaker 1: Oui, le WMS doit être branché sur l'EDI avant la fin du mois.
+Speaker 2: D'accord, je préviens monsieur Tchakaloff, à l'entrepôt de Vénissieux.
+Speaker 1: Parfait. Envoyez-moi la liste des SKU et le fichier Kardex par mail.
+Speaker 2: Entendu, je vous l'envoie ce soir avec le devis de Manutan.

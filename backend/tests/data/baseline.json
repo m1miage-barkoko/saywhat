@@ -6,5 +6,13 @@
     "speaker_accuracy": 1.0,
     "whisper_model": "bofenghuang/whisper-large-v3-french",
     "date": "2026-11-02"
+  },
+  "vocabulary_fr": {
+    "wer": 0.0,
+    "errors": 0,
+    "reference_words": 68,
+    "speaker_accuracy": 0.9853,
+    "whisper_model": "bofenghuang/whisper-large-v3-french",
+    "date": "2026-11-02"
   }
 }
