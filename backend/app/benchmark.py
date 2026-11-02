@@ -4,12 +4,16 @@
 
 FOLDER (default: data/benchmark/) holds each recording next to its reference,
 with the same name: `meeting.m4a` and `meeting.txt`, what was really said
-(usually a corrected transcript.txt). Optional, same name too: `meeting.context.txt`
-and `meeting.vocab.txt`, the context and vocabulary given for that recording (the
-vocabulary folder is not used, so scores only change when the code or these
-files do). `baseline.json` in the same folder keeps
-the accepted scores: the run fails (exit code 1) when a recording scores worse,
-and --update-baseline accepts the new scores.
+(usually a corrected transcript.txt). Speakers are separated and scored only if
+every line of the reference starts with a name ("Speaker 1: …").
+
+Optional, same name too: `meeting.context.txt` and `meeting.vocab.txt`, the
+context and vocabulary given for that recording (the vocabulary folder is not
+used, so scores only change when the code or these files do).
+
+`baseline.json` in the same folder keeps the accepted scores: the run fails
+(exit code 1) when a recording scores worse, and --update-baseline accepts the
+new scores.
 
 The bundled test recordings form a benchmark too (tests/data/), checked by the
 `models` tests on every run (tests/test_non_regression.py).
@@ -25,7 +29,7 @@ from pathlib import Path
 
 from app import privacy
 from app.config import get_settings
-from app.evaluation import Score, score
+from app.evaluation import Score, parse_reference, score
 from app.pipeline.context import read_vocabulary
 from app.pipeline.convert import SUPPORTED_EXTENSIONS
 from app.pipeline.errors import PipelineError
@@ -64,9 +68,15 @@ def find_cases(folder: Path) -> list[Case]:
 
 
 def run_case(pipeline, case: Case, work_dir: Path, whisper_model: str | None = None) -> Score:
-    """Transcribe `case` like a normal run, keep its transcript.txt in `work_dir`, and score it."""
+    """Transcribe `case` like a normal run, keep its transcript.txt in `work_dir`, and score it.
+
+    Speakers are separated (and scored) only when the reference names them: the
+    text does not depend on it, and it costs time.
+    """
+    reference = case.reference.read_text(encoding="utf-8")
     options = ProcessingOptions(
         whisper_model=whisper_model,
+        diarize=parse_reference(reference).speakers is not None,
         context=(
             case.context_file.read_text(encoding="utf-8-sig")
             if case.context_file.is_file()
@@ -80,7 +90,7 @@ def run_case(pipeline, case: Case, work_dir: Path, whisper_model: str | None = N
     (work_dir / "transcript.txt").write_text(
         format_transcript(result.transcript) + "\n", encoding="utf-8"
     )
-    return score(case.reference.read_text(encoding="utf-8"), result.transcript)
+    return score(reference, result.transcript)
 
 
 def load_baseline(folder: Path) -> dict[str, dict]:

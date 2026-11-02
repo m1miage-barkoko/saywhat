@@ -87,6 +87,11 @@ class Transcript(BaseModel):
     segments: list[Segment]
     info: ProcessingInfo
 
+    @property
+    def diarized(self) -> bool:
+        """Whether the speakers were separated (otherwise everything is one speaker)."""
+        return self.info.diarization_model is not None
+
     def speaker_label(self, speaker_id: str) -> str:
         for speaker in self.speakers:
             if speaker.id == speaker_id:
@@ -98,7 +103,9 @@ class ProcessingOptions(BaseModel):
     """Per-recording choices made by the user before processing."""
 
     denoise: bool = True
-    diarize: bool = True
+    # Off by default: the text is the same either way, and separation costs time
+    # (about 7 min for 1 h 30 on an M4).
+    diarize: bool = False
     # Giving the number of speakers (exact, or a range) improves diarization a lot.
     num_speakers: int | None = Field(default=None, ge=1)
     min_speakers: int | None = Field(default=None, ge=1)

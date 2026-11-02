@@ -2,7 +2,7 @@
 
     uv run python -m app.pipeline enregistrement.m4a [options]
 
-Prints the speaker-labelled transcript on stdout, progress on stderr, and writes
+Prints the transcript on stdout (speaker-labelled with --diarize), progress on stderr, and writes
 the full result (words, timestamps, speakers) as JSON, plus the transcript as
 text with and without speakers. --context and --vocab help the model with the
 topic and the spelling of rare words (see context.py).
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         options = ProcessingOptions(
             denoise=not args.no_denoise,
-            diarize=not args.no_diarize,
+            diarize=_wants_diarization(args),
             num_speakers=args.speakers,
             min_speakers=args.min_speakers,
             max_speakers=args.max_speakers,
@@ -76,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
 
     work_dir = args.work_dir or settings.data_dir / "cli" / args.input.stem
     skipped = {"denoise"} if args.no_denoise else set()
-    if args.no_diarize:
+    if not options.diarize:
         skipped.add("diarize")
     progress = _ConsoleProgress(skipped)
     started = time.perf_counter()
@@ -112,9 +112,13 @@ def main(argv: list[str] | None = None) -> int:
     plain_output.write_text(format_plain_text(transcript) + "\n", encoding="utf-8")
 
     elapsed = time.perf_counter() - started
+    counts = (
+        f"{len(transcript.speakers)} speaker(s), {len(transcript.segments)} segments"
+        if transcript.diarized
+        else f"{len(transcript.segments)} sentences"
+    )
     print(
-        f"\n{len(transcript.speakers)} speaker(s), {len(transcript.segments)} segments. "
-        f"{transcript.duration:.0f} s of audio processed in {elapsed:.0f} s "
+        f"\n{counts}. {transcript.duration:.0f} s of audio processed in {elapsed:.0f} s "
         f"(×{transcript.duration / elapsed:.1f} real time).",
         file=sys.stderr,
     )
@@ -133,7 +137,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m app.pipeline",
         description=(
-            "Transcribe a French recording and separate the speakers. "
+            "Transcribe a French recording, and separate the speakers on request. "
             "Everything runs on this computer."
         ),
     )
@@ -154,11 +158,17 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--no-denoise", action="store_true", help="skip noise reduction")
     parser.add_argument(
-        "--no-diarize", action="store_true", help="do not separate the speakers (faster)"
+        "--diarize", action="store_true", help="separate the speakers (who said what; slower)"
     )
-    parser.add_argument("--speakers", type=int, help="exact number of speakers, if known")
-    parser.add_argument("--min-speakers", type=int, help="minimum number of speakers")
-    parser.add_argument("--max-speakers", type=int, help="maximum number of speakers")
+    parser.add_argument(
+        "--speakers", type=int, help="exact number of speakers, if known (implies --diarize)"
+    )
+    parser.add_argument(
+        "--min-speakers", type=int, help="minimum number of speakers (implies --diarize)"
+    )
+    parser.add_argument(
+        "--max-speakers", type=int, help="maximum number of speakers (implies --diarize)"
+    )
     parser.add_argument(
         "--device", choices=["auto", "cuda", "mps", "cpu"], help="force the hardware to use"
     )
@@ -180,6 +190,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="do not use the vocabulary folder (data/vocabulary or SAYWHAT_VOCABULARY_DIR)",
     )
     return parser
+
+
+def _wants_diarization(args: argparse.Namespace) -> bool:
+    """--diarize, or a number of speakers: giving one means wanting them separated."""
+    counts = (args.speakers, args.min_speakers, args.max_speakers)
+    return args.diarize or any(n is not None for n in counts)
 
 
 def _vocabulary(args: argparse.Namespace, settings: Settings) -> tuple[list[str], list[str]]:

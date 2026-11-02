@@ -79,3 +79,26 @@ def test_format_plain_text_keeps_only_the_words():
         "Oui, il faudra prévoir deux palettes.\n\n"
         "Parfait. Merci."
     )
+
+
+def test_without_speaker_separation_each_sentence_gets_its_own_line():
+    single = [seg(i, "S1", s.start, s.text) for i, s in enumerate(SEGMENTS)]
+    transcript = TRANSCRIPT.model_copy(
+        update={
+            "speakers": [Speaker(id="S1", label="Speaker 1")],
+            "segments": single,
+            "info": TRANSCRIPT.info.model_copy(update={"diarization_model": None}),
+        }
+    )
+
+    assert format_transcript(transcript).splitlines() == [
+        "[00:01:12] Bonjour, alors pour la livraison de mardi…",
+        "[00:01:14] On en est où ?",
+        "[00:01:20] Oui, il faudra prévoir deux palettes.",
+        "[00:01:23] Parfait.",
+        "[00:01:24] Merci.",
+    ]
+    assert format_plain_text(transcript) == (
+        "Bonjour, alors pour la livraison de mardi…\nOn en est où ?\n"
+        "Oui, il faudra prévoir deux palettes.\nParfait.\nMerci."
+    )

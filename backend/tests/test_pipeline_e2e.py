@@ -31,7 +31,7 @@ def run(pipeline, tmp_path, **options):
 
 
 def test_two_speakers_alternate(pipeline, tmp_path):
-    transcript = run(pipeline, tmp_path).transcript
+    transcript = run(pipeline, tmp_path, diarize=True).transcript
 
     assert [s.label for s in transcript.speakers] == ["Speaker 1", "Speaker 2"]
     paragraphs = merge_consecutive(transcript.segments)

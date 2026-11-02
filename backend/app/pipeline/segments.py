@@ -1,4 +1,8 @@
-"""Presentation helpers: turn single-speaker segments into readable paragraphs."""
+"""Presentation helpers: turn segments into readable text.
+
+With speaker separation, one paragraph per speaker turn. Without it, one line per
+sentence: merging everything of the single speaker would give one endless line.
+"""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -46,7 +50,9 @@ def format_timestamp(seconds: float) -> str:
 
 
 def format_transcript(transcript: Transcript) -> str:
-    """The conversation as plain text, one paragraph per speaker turn."""
+    """The conversation as text with timestamps: one line per speaker turn, or per sentence."""
+    if not transcript.diarized:
+        return "\n".join(f"[{format_timestamp(s.start)}] {s.text}" for s in transcript.segments)
     return "\n".join(
         f"[{format_timestamp(p.start)}] {transcript.speaker_label(p.speaker)}: {p.text}"
         for p in merge_consecutive(transcript.segments)
@@ -54,5 +60,7 @@ def format_transcript(transcript: Transcript) -> str:
 
 
 def format_plain_text(transcript: Transcript) -> str:
-    """Only the words: one paragraph per speaker turn, no timestamps or labels."""
+    """Only the words: one paragraph per speaker turn, or one sentence per line."""
+    if not transcript.diarized:
+        return "\n".join(s.text for s in transcript.segments)
     return "\n\n".join(p.text for p in merge_consecutive(transcript.segments))
