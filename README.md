@@ -113,6 +113,7 @@ The original file is never modified.
 | `--context-file context.txt` | the same, read from a file |
 | `--vocab words.txt` | right spellings of names and rare words: a file or a folder, repeatable |
 | `--no-vocabulary-folder` | ignore the vocabulary folder for this run |
+| `--raw` | keep Whisper's text as is (see "Invented text" below) |
 
 ## Which recording format?
 
@@ -149,6 +150,17 @@ Limits:
 - As a precaution, keep the vocabulary to words that can come up: every listed word is one more the model may pick when it hears something close.
 
 The prompt actually used is saved in `transcript.json` (`info.prompt`).
+
+## Invented text
+
+Whisper sometimes writes text nobody said, in two ways that SayWhat removes after transcription (`app/pipeline/hallucinations.py`):
+
+- **Repetition loops**: one word repeated dozens of times ("pas, pas, pas…"). A run of more than 4 identical words is cut back to one; "non, non, non, non" stays.
+- **Vocabulary echo**: in a silence, Whisper writes its prompt back, so the vocabulary list appears in the text ("GLIMS, prescripteur, code-barres, cyto…"). A sentence is removed when at least 2 of its comma-separated parts are vocabulary terms and they make at least half of it.
+
+On a real 1 h 15 recording, this removed 259 invented words (4 echoes, 6 loops), all marked as artefacts in its corrected transcript. The number of removed words is printed and saved in `transcript.json` (`info.removed_words`). `--raw` keeps Whisper's text untouched.
+
+A long vocabulary gives Whisper more to echo: keep it to the words that matter.
 
 ## Choosing a model
 
