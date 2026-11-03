@@ -52,6 +52,7 @@ def main(argv: list[str] | None = None) -> int:
             whisper_model=args.model,
             context=context,
             vocabulary=vocabulary,
+            remove_hallucinations=not args.raw,
         )
     except ValidationError as exc:
         parser.error("; ".join(err["msg"].removeprefix("Value error, ") for err in exc.errors()))
@@ -103,6 +104,12 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     transcript = result.transcript
+    if transcript.info.removed_words:
+        print(
+            f"Removed {transcript.info.removed_words} word(s) Whisper invented "
+            "(repetition loops, vocabulary copied into silences). --raw keeps them.",
+            file=sys.stderr,
+        )
     output = args.output or work_dir / "transcript.json"
     text_output = output.with_suffix(".txt")
     plain_output = output.with_name(f"{output.stem}_plain.txt")
@@ -183,6 +190,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="append",
         help="vocabulary file, or folder of .txt files (repeatable): correct spellings of "
         "names and rare words",
+    )
+    parser.add_argument(
+        "--raw",
+        action="store_true",
+        help="keep Whisper's text as is: no removal of repetition loops or vocabulary copies",
     )
     parser.add_argument(
         "--no-vocabulary-folder",

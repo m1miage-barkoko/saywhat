@@ -77,6 +77,8 @@ class ProcessingInfo(BaseModel):
     step_seconds: dict[str, float] = Field(default_factory=dict)
     # Context and vocabulary exactly as given to the transcription model.
     prompt: str | None = None
+    # Words removed because Whisper invented them (hallucinations.py).
+    removed_words: int = 0
 
 
 class Transcript(BaseModel):
@@ -115,6 +117,8 @@ class ProcessingOptions(BaseModel):
     context: str | None = None
     # Correct spellings of rare words (names, places, jargon), most important first.
     vocabulary: list[str] = Field(default_factory=list)
+    # Remove repetition loops and vocabulary echoes (hallucinations.py).
+    remove_hallucinations: bool = True
 
     @model_validator(mode="after")
     def _check_context(self) -> Self:

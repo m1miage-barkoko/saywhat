@@ -83,6 +83,7 @@ def test_last_terms_are_left_out_when_the_prompt_is_full():
 
     assert prompt.text == "Appel. Kowalczyk, Divalto."
     assert prompt.dropped == ["Tchakaloff"]
+    assert prompt.terms == ["Kowalczyk", "Divalto"]
 
 
 def test_context_that_does_not_fit_is_an_error():

@@ -22,3 +22,8 @@ def test_diarization_is_on_request(options, expected):
     args = _build_parser().parse_args(["meeting.m4a", *options])
 
     assert _wants_diarization(args) is expected
+
+
+def test_raw_keeps_whisper_text():
+    assert ProcessingOptions().remove_hallucinations is True
+    assert _build_parser().parse_args(["meeting.m4a", "--raw"]).raw is True

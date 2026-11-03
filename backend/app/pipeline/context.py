@@ -30,6 +30,7 @@ _CORRECTION = re.compile(r"\s*(?:->|=>|→)\s*")
 class Prompt:
     text: str | None
     dropped: list[str]  # vocabulary terms left out because the prompt was full
+    terms: list[str]  # vocabulary terms in the prompt
 
 
 def parse_vocabulary(text: str) -> list[str]:
@@ -93,9 +94,9 @@ def build_prompt(context: str | None, vocabulary: list[str], fits: Callable[[str
         parts = [context, ", ".join(kept) + "." if kept else ""]
         text = " ".join(part for part in parts if part)
         if not text:
-            return Prompt(None, [])
+            return Prompt(None, [], [])
         if fits(text):
-            return Prompt(text, vocabulary[len(kept) :])
+            return Prompt(text, vocabulary[len(kept) :], kept)
         if not kept:
             raise PipelineError(
                 "The context is too long for the transcription model.",

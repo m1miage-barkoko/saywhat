@@ -22,6 +22,7 @@ from app.pipeline.base import Aligner, Denoiser, Diarizer, ProgressCallback, Tra
 from app.pipeline.context import build_prompt
 from app.pipeline.denoise import DEEPFILTER_SAMPLE_RATE
 from app.pipeline.errors import ModelNotAvailableError
+from app.pipeline.hallucinations import remove_hallucinations
 from app.pipeline.hardware import DeviceProfile
 from app.pipeline.types import ProcessingInfo, ProcessingOptions, Transcript
 
@@ -164,6 +165,10 @@ class TranscriptionPipeline:
         with step("align") as progress:
             sentences = self.models.aligner().align(raw_segments, audio, progress)
 
+        removed_words = 0
+        if options.remove_hallucinations:
+            sentences, removed_words = remove_hallucinations(sentences, prompt.terms)
+
         with step("assign"):
             segments, speakers = number_speakers(attribute_speakers(sentences, turns))
 
@@ -179,6 +184,7 @@ class TranscriptionPipeline:
                 created_at=datetime.now(UTC),
                 step_seconds=timings,
                 prompt=prompt.text,
+                removed_words=removed_words,
             ),
         )
         return PipelineResult(
