@@ -16,6 +16,9 @@ from app.pipeline.hardware import DeviceProfile
 from app.pipeline.types import RawSegment
 
 LANGUAGE = "fr"  # forced: language auto-detection is slower and can misfire on noise
+# WhisperX's batches never retry a chunk that went wrong, so nothing stops a loop
+# ("de bataille libre, de bataille libre, …") except forbidding a repeated sequence.
+NO_REPEAT_NGRAM_SIZE = 5
 
 
 class WhisperXTranscriber:
@@ -33,6 +36,7 @@ class WhisperXTranscriber:
             # download (the "silero" option would fetch code from GitHub at run time).
             vad_method="pyannote",
             threads=device.cpu_threads,
+            asr_options={"no_repeat_ngram_size": NO_REPEAT_NGRAM_SIZE},
             local_files_only=True,
         )
 

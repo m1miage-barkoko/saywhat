@@ -8,6 +8,7 @@ What SayWhat does today, what comes next, and the ideas kept for later. Accuracy
 - **Non-regression benchmark.** Reference recordings with corrected transcripts; every version is scored (word error rate and speaker accuracy) against the last accepted scores.
 - **Context and vocabulary.** A short description of the conversation and lists of correctly spelled words (names, places, jargon), given as text, files or a folder, so the model spells them right.
 - **Invented text removed.** Repetition loops and vocabulary echoes (the prompt written back in silences) are taken out of the transcript.
+- **Light noise reduction and loop prevention.** Noise reduction limited to 20 dB and repeated sequences forbidden while decoding: on a real meeting, corrected words found went from 63.2% to 67.9% and words in loops from 227 to 0.
 
 ## Next
 
@@ -18,7 +19,8 @@ What SayWhat does today, what comes next, and the ideas kept for later. Accuracy
 
 Kept for later, roughly in order of value.
 
-- **Noise reduction only when it helps.** Noise reduction (DeepFilterNet) is on by default, but cleaning the audio can also make Whisper less accurate. Measure the word error rate with and without it on real recordings (`data/benchmark/`), then keep it, drop it, or turn it on only for noisy recordings.
+- **Out of memory during word alignment.** One run on the Mac GPU stopped with `MPS backend out of memory` after the full transcription, while another project was open; the cause is not established. Falling back to the CPU would avoid losing the work: alignment took 73 s instead of 55 s on 49 min of audio.
+- **Retry the chunks that go wrong.** WhisperX's batches never retry a chunk, and without noise reduction whole passages can be lost. Decoding such a chunk again could recover them.
 - **Learn from corrections.** Once transcripts can be edited (milestone 3), turn recurring corrections into vocabulary automatically.
 - **Apply corrections as replacements.** Use the `wrong -> right` lines of the vocabulary files to fix the text after transcription, not only as hints to the model. Never blindly: many left sides are ordinary words that were only wrong in one sentence (`l'unité -> UF` would also rewrite "l'unité de soins"). Offer them as suggestions in the editor, or only replace left sides marked as safe, and measure with the benchmark.
 - **Pick the most relevant vocabulary.** The model reads about 220 tokens of prompt, about 50 rare words; beyond that, the last terms are left out. Choosing the terms that fit each recording would remove the limit.

@@ -39,9 +39,9 @@ class Settings(BaseSettings):
     # None = pick a sensible value for the detected hardware (see hardware.py).
     batch_size: int | None = None
     cpu_threads: int | None = None
-    # DeepFilterNet attenuation limit in dB. None = full noise removal; a lower
-    # value (e.g. 20) keeps a bit of background and causes fewer artefacts.
-    denoise_atten_lim_db: float | None = None
+    # DeepFilterNet attenuation limit in dB: keeps a bit of background, which gives
+    # Whisper cleaner speech than full noise removal (measured, see README).
+    denoise_atten_lim_db: float = 20
     # Vocabulary used for every transcription (.txt files, see pipeline/context.py).
     # None = data/vocabulary, used only if it exists.
     vocabulary_dir: Path | None = None

@@ -106,7 +106,7 @@ The original file is never modified.
 | `--diarize` | separate the speakers (who said what). Off by default: the text is the same, and it adds about 7 min per 1 h 30 |
 | `--speakers 3` | separate the speakers, knowing their exact number (greatly improves separation) |
 | `--min-speakers 2 --max-speakers 4` | or a range |
-| `--no-denoise` | skip noise reduction (it sometimes makes transcription worse) |
+| `--no-denoise` | skip noise reduction (the default is light: see "Noise reduction" below) |
 | `--model large-v3-turbo` | another transcription model (see below) |
 | `-o result.json` | where to write the JSON (the `.txt` files go next to it) |
 | `--context "Appel avec madame Kowalczyk au sujet de l'ERP"` | describe the conversation: topic, people, places (see below) |
@@ -160,7 +160,22 @@ Whisper sometimes writes text nobody said, in two ways that SayWhat removes afte
 
 On a real 1 h 15 recording, this removed 259 invented words (4 echoes, 6 loops), all marked as artefacts in its corrected transcript. The number of removed words is printed and saved in `transcript.json` (`info.removed_words`). `--raw` keeps Whisper's text untouched.
 
-A long vocabulary gives Whisper more to echo: keep it to the words that matter.
+A long vocabulary gives Whisper more to echo: keep it to the words that matter. On that same kind of meeting, adding 22 terms to a list of 27 brought no measurable gain, and more of the prompt was copied into the text.
+
+Whisper is also stopped while it writes: a sequence of 5 tokens cannot be repeated (`NO_REPEAT_NGRAM_SIZE` in `app/pipeline/transcribe.py`), which breaks a loop as it starts, so the sentence behind it often comes back. WhisperX's batches never retry a chunk that went wrong, so nothing else would. The cost is small: a phrase really said 3 times in a row can lose one repetition or get a typo.
+
+## Noise reduction
+
+Noise reduction is limited to 20 dB by default (`SAYWHAT_DENOISE_ATTEN_LIM_DB`): it keeps a little background, because removing all of it also damages the voices.
+
+Measured on a real 49 min meeting, against its hand-corrected transcript, full noise removal without the repetition limit compared with the current defaults:
+
+| | Before | Now |
+|---|---|---|
+| Corrected words found | 63.2% | 67.9% |
+| Words in repetition loops | 227 | 0 |
+
+The percentages are low because that transcript is not word for word: only the difference counts. On excerpts of the same meeting, no noise reduction at all wrote cleaner text but lost whole passages.
 
 ## Choosing a model
 
@@ -267,5 +282,6 @@ Write numbers in a reference the way SayWhat writes them (digits): only words ar
 | `… has not been downloaded yet` | `uv run python -m app.download_models` |
 | `A Hugging Face token is needed` / `Access denied` | see "Hugging Face token"; check that the terms were accepted with the same account as the token |
 | Poor transcription of a noisy file | run it again with `--no-denoise` and compare |
+| `MPS backend out of memory` during word alignment | run it again with `--device cpu`: same text, and alignment took 73 s instead of 55 s on a 49 min recording |
 | `the vocabulary is longer than the model can read` | put the most important terms first, or keep one vocabulary per topic and pass it with `--vocab` |
 | "cloud-synced folder" warning | move the project out of iCloud Drive / Dropbox / OneDrive, or set `SAYWHAT_DATA_DIR` in `.env` |
