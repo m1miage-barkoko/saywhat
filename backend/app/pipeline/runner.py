@@ -70,17 +70,22 @@ class LocalModels:
             self._transcriber = WhisperXTranscriber(model_id, path, self.device)
         return self._transcriber
 
-    def aligner(self) -> Aligner:
-        if self._aligner is None:
+    def aligner(self, language: str = "fr") -> Aligner:
+        if self._aligner is None or self._aligner.language != language:
             from app.pipeline.align import WhisperXAligner
 
-            ready = model_registry.align_model_ready() and model_registry.sentence_splitter_ready()
+            self._aligner = None  # free the previous model before loading another
+            gc.collect()
+            ready = (
+                model_registry.align_model_ready(language)
+                and model_registry.sentence_splitter_ready()
+            )
             if not ready:
                 raise ModelNotAvailableError(
                     "The word alignment model has not been downloaded yet.",
                     hint=model_registry.DOWNLOAD_HINT,
                 )
-            self._aligner = WhisperXAligner(self.device.torch_device)
+            self._aligner = WhisperXAligner(self.device.torch_device, language)
         return self._aligner
 
     def diarizer(self) -> Diarizer:
@@ -116,7 +121,7 @@ class TranscriptionPipeline:
     ) -> PipelineResult:
         """Process `src` (left untouched); intermediate audio files go to `work_dir`."""
         settings = self.models.settings
-        model_id = options.whisper_model or settings.whisper_model
+        model_id = whisper_model_for(options, settings)
         model_registry.get_whisper_spec(model_id)  # fail fast on a typo, before any work
         timings: dict[str, float] = {}
         report = on_progress or (lambda step, fraction: None)
@@ -160,10 +165,12 @@ class TranscriptionPipeline:
         with step("transcribe") as progress:
             transcriber = self.models.transcriber(model_id)
             prompt = build_prompt(options.context, options.vocabulary, transcriber.prompt_fits)
-            raw_segments = transcriber.transcribe(audio, progress, prompt=prompt.text)
+            raw_segments = transcriber.transcribe(
+                audio, progress, prompt=prompt.text, language=options.language
+            )
 
         with step("align") as progress:
-            sentences = self.models.aligner().align(raw_segments, audio, progress)
+            sentences = self.models.aligner(options.language).align(raw_segments, audio, progress)
 
         removed_words = 0
         if options.remove_hallucinations:
@@ -173,6 +180,7 @@ class TranscriptionPipeline:
             segments, speakers = number_speakers(attribute_speakers(sentences, turns))
 
         transcript = Transcript(
+            language=options.language,
             duration=info.duration,
             speakers=speakers,
             segments=segments,
@@ -206,6 +214,15 @@ class TranscriptionPipeline:
         finally:
             full_band.unlink(missing_ok=True)
             full_band_denoised.unlink(missing_ok=True)
+
+
+def whisper_model_for(options: ProcessingOptions, settings: Settings) -> str:
+    """The model chosen for this recording, or else the default for its language."""
+    if options.whisper_model:
+        return options.whisper_model
+    if options.language == "fr":
+        return settings.whisper_model
+    return model_registry.ENGLISH_WHISPER_MODEL
 
 
 def _release_accelerator_cache() -> None:

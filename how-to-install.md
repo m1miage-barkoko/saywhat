@@ -137,7 +137,7 @@ The token is no longer needed after this: you can delete it from `.env` and revo
 
 ## Step 9: Transcribe a recording
 
-1. Copy your recording to your Mac. Common formats work: m4a, mp3, wav, aac, ogg, opus, amr, 3gp.
+1. Copy your recording to your Mac. Common formats work: m4a, mp3, wav, aac, ogg, opus, amr, 3gp, and videos (mp4, mov…), of which only the sound is used.
 2. In the Terminal, type the command below followed by a space, without pressing **Enter**:
 
     ```bash
@@ -158,6 +158,18 @@ Everything is saved in the `saywhat` folder, under `data/cli/` then the name of 
 
 ```bash
 uv run python -m app.pipeline --speakers 3
+```
+
+**Tip:** for a recording in English, download the English models once (about 3.5 GB):
+
+```bash
+uv run python -m app.download_models --language en
+```
+
+Then add `--language en` before dragging your recording:
+
+```bash
+uv run python -m app.pipeline --language en
 ```
 
 **Tip:** if SayWhat misspells a name or a technical word, write its right spelling in a text file and put the file in the `data/vocabulary` folder, inside the `saywhat` folder (create it the first time). Every transcription then uses it. One term per line, or a past mistake followed by its fix:

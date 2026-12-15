@@ -7,6 +7,8 @@ with the same name: `meeting.m4a` and `meeting.txt`, what was really said
 (usually a corrected transcript.txt). Speakers are separated and scored only if
 every line of the reference starts with a name ("Speaker 1: …").
 
+A name ending in `_en` (`talk_en.mp4`) is transcribed as English.
+
 Optional, same name too: `meeting.context.txt` and `meeting.vocab.txt`, the
 context and vocabulary given for that recording (the vocabulary folder is not
 used, so scores only change when the code or these files do).
@@ -27,6 +29,8 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from app import privacy
 from app.config import get_settings
 from app.evaluation import Score, parse_reference, score
@@ -35,7 +39,7 @@ from app.pipeline.convert import SUPPORTED_EXTENSIONS
 from app.pipeline.errors import PipelineError
 from app.pipeline.model_registry import WHISPER_MODELS
 from app.pipeline.segments import format_transcript
-from app.pipeline.types import ProcessingOptions
+from app.pipeline.types import Language, ProcessingOptions
 
 BASELINE_FILE = "baseline.json"
 # Run-to-run noise allowed before a change counts as a regression.
@@ -48,6 +52,10 @@ class Case:
     name: str
     audio: Path
     reference: Path
+
+    @property
+    def language(self) -> Language:
+        return "en" if self.name.endswith("_en") else "fr"
 
     @property
     def context_file(self) -> Path:
@@ -75,6 +83,7 @@ def run_case(pipeline, case: Case, work_dir: Path, whisper_model: str | None = N
     """
     reference = case.reference.read_text(encoding="utf-8")
     options = ProcessingOptions(
+        language=case.language,
         whisper_model=whisper_model,
         diarize=parse_reference(reference).speakers is not None,
         context=(
@@ -144,24 +153,27 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     from app.pipeline.hardware import detect_device  # imports torch: a few seconds
-    from app.pipeline.runner import LocalModels, TranscriptionPipeline
+    from app.pipeline.runner import LocalModels, TranscriptionPipeline, whisper_model_for
 
     device = detect_device(
         settings.device, batch_size=settings.batch_size, cpu_threads=settings.cpu_threads
     )
-    whisper_model = args.model or settings.whisper_model
     pipeline = TranscriptionPipeline(LocalModels(settings, device))
     baseline = load_baseline(folder)
-    print(f"Model: {whisper_model}\nHardware: {device.description}\n", file=sys.stderr)
+    model_line = args.model or "default for each language"
+    print(f"Model: {model_line}\nHardware: {device.description}\n", file=sys.stderr)
 
     errors = worse = 0
     for case in cases:
         started = time.perf_counter()
         try:
-            result = run_case(
-                pipeline, case, settings.data_dir / "benchmark-results" / case.name, whisper_model
+            whisper_model = whisper_model_for(
+                ProcessingOptions(language=case.language, whisper_model=args.model), settings
             )
-        except PipelineError as exc:
+            result = run_case(
+                pipeline, case, settings.data_dir / "benchmark-results" / case.name, args.model
+            )
+        except (PipelineError, ValidationError) as exc:
             print(f"{case.name}: error: {exc}", file=sys.stderr)
             errors += 1
             continue

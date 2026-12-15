@@ -12,6 +12,7 @@ get_settings().use_local_model_dirs()
 
 DATA_DIR = Path(__file__).parent / "data"
 DIALOGUE = DATA_DIR / "dialogue_fr.m4a"  # 2 speakers, ~32 s (scripts/make_test_audio.sh)
+ENGLISH_VIDEO = DATA_DIR / "dialogue_en.mp4"  # the same dialogue in English, as a video
 
 requires_ffmpeg = pytest.mark.skipif(
     shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,

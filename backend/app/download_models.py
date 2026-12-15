@@ -3,6 +3,7 @@
     uv run python -m app.download_models                         # default model
     uv run python -m app.download_models --model large-v3-turbo  # another one
     uv run python -m app.download_models --all                   # every transcription model
+    uv run python -m app.download_models --language en           # what English needs
 
 Already-downloaded models are skipped, so it is safe to run again. Afterwards,
 SayWhat works entirely offline.
@@ -27,9 +28,15 @@ def main(argv: list[str] | None = None) -> int:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--model", choices=list(registry.WHISPER_MODELS))
     group.add_argument("--all", action="store_true", help="all transcription models")
+    parser.add_argument(
+        "--language", choices=["fr", "en"], default="fr", help="language to transcribe"
+    )
     args = parser.parse_args(argv)
 
-    default = args.model or settings.whisper_model
+    language_default = (
+        settings.whisper_model if args.language == "fr" else registry.ENGLISH_WHISPER_MODEL
+    )
+    default = args.model or language_default
     model_ids = list(registry.WHISPER_MODELS) if args.all else [default]
     tasks: list[tuple[str, Callable[[], object]]] = []
     for model_id in model_ids:
@@ -46,7 +53,10 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
     tasks += [
-        ("Word alignment: French wav2vec2 (360 MB)", _align_model),
+        (
+            f"Word alignment: {'French' if args.language == 'fr' else 'English'} wav2vec2 (360 MB)",
+            partial(_align_model, args.language),
+        ),
         ("Sentence splitting: NLTK punkt", registry.download_sentence_splitter),
         (
             f"Diarization: {settings.diarization_model} (35 MB)",
@@ -81,9 +91,9 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _align_model() -> None:
-    if not registry.align_model_ready():
-        registry.download_align_model()
+def _align_model(language: str) -> None:
+    if not registry.align_model_ready(language):
+        registry.download_align_model(language)
 
 
 if __name__ == "__main__":

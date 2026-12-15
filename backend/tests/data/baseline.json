@@ -1,4 +1,12 @@
 {
+  "dialogue_en": {
+    "wer": 0.0,
+    "errors": 0,
+    "reference_words": 80,
+    "speaker_accuracy": null,
+    "whisper_model": "large-v3",
+    "date": "2026-12-15"
+  },
   "dialogue_fr": {
     "wer": 0.0,
     "errors": 0,

@@ -1,4 +1,4 @@
-"""French speech-to-text with faster-whisper, through WhisperX's batched pipeline.
+"""Speech-to-text with faster-whisper, through WhisperX's batched pipeline.
 
 WhisperX first cuts the audio into speech regions with a voice-activity detector,
 then decodes ~30 s chunks in batches. Compared to plain sequential Whisper this
@@ -15,7 +15,6 @@ from app.pipeline.base import ProgressCallback
 from app.pipeline.hardware import DeviceProfile
 from app.pipeline.types import RawSegment
 
-LANGUAGE = "fr"  # forced: language auto-detection is slower and can misfire on noise
 # WhisperX's batches never retry a chunk that went wrong, so nothing stops a loop
 # ("de bataille libre, de bataille libre, …") except forbidding a repeated sequence.
 NO_REPEAT_NGRAM_SIZE = 5
@@ -31,7 +30,9 @@ class WhisperXTranscriber:
             str(model_path),
             device=device.whisper_device,
             compute_type=device.whisper_compute_type,
-            language=LANGUAGE,
+            # Always given (here and per recording): auto-detection is slower and
+            # can misfire on noise.
+            language="fr",
             # The pyannote VAD weights ship inside the whisperx package: nothing to
             # download (the "silero" option would fetch code from GitHub at run time).
             vad_method="pyannote",
@@ -52,6 +53,7 @@ class WhisperXTranscriber:
         audio: np.ndarray,
         progress: ProgressCallback | None = None,
         prompt: str | None = None,
+        language: str = "fr",
     ) -> list[RawSegment]:
         # The prompt is an option of the loaded model: set it for this recording
         # only. WhisperX gives it to every ~30 s chunk.
@@ -61,7 +63,10 @@ class WhisperXTranscriber:
             result = self._pipeline.transcribe(
                 audio,
                 batch_size=self._batch_size,
-                language=LANGUAGE,
+                language=language,
+                # Given explicitly: on a language change, WhisperX 3.8.6 otherwise
+                # reuses the task as a token id and fails.
+                task="transcribe",
                 progress_callback=(lambda pct: progress(pct / 100)) if progress else None,
             )
         finally:

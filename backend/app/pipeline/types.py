@@ -10,6 +10,10 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.pipeline.model_registry import WHISPER_MODELS
+
+Language = Literal["fr", "en"]  # language spoken in the recording
+
 MAX_CONTEXT_CHARS = 300  # a sentence or two: about 110 tokens, so the vocabulary keeps room
 
 
@@ -112,7 +116,8 @@ class ProcessingOptions(BaseModel):
     num_speakers: int | None = Field(default=None, ge=1)
     min_speakers: int | None = Field(default=None, ge=1)
     max_speakers: int | None = Field(default=None, ge=1)
-    whisper_model: str | None = None  # None = default from settings
+    language: Language = "fr"
+    whisper_model: str | None = None  # None = default for the language
     # Topic, people, places: a sentence or two that guide the transcription (context.py).
     context: str | None = None
     # Correct spellings of rare words (names, places, jargon), most important first.
@@ -127,6 +132,16 @@ class ProcessingOptions(BaseModel):
                 f"The context is too long ({len(self.context.strip())} characters, "
                 f"{MAX_CONTEXT_CHARS} at most): keep it to a sentence or two, "
                 "and put lists of words in the vocabulary."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_model_language(self) -> Self:
+        spec = WHISPER_MODELS.get(self.whisper_model or "")
+        if spec and spec.french_only and self.language != "fr":
+            raise ValueError(
+                f"The model {spec.label} only transcribes French: leave the model "
+                "to its default, or choose a multilingual one (large-v3)."
             )
         return self
 

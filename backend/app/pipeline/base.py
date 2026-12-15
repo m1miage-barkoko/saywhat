@@ -50,11 +50,13 @@ class Transcriber(Protocol):
         audio: np.ndarray,
         progress: ProgressCallback | None = None,
         prompt: str | None = None,
+        language: str = "fr",
     ) -> list[RawSegment]: ...
 
 
 class Aligner(Protocol):
     name: str
+    language: str
 
     def align(
         self,

@@ -21,8 +21,11 @@ from app.pipeline.errors import AudioConversionError, PipelineError
 SAMPLE_RATE = 16_000  # what Whisper, wav2vec2 and pyannote all expect
 
 # Accepted by the UI file picker. ffmpeg reads many more; these are the ones
-# phone voice recorders produce.
-SUPPORTED_EXTENSIONS = (".m4a", ".mp3", ".wav", ".aac", ".ogg", ".opus", ".amr", ".3gp")
+# phone voice recorders produce, and common videos (only their sound is used).
+SUPPORTED_EXTENSIONS = (
+    ".m4a", ".mp3", ".wav", ".aac", ".ogg", ".opus", ".amr", ".3gp",
+    ".mp4", ".mov", ".m4v", ".mkv", ".webm",
+)  # fmt: skip
 
 # EBU R128 loudness normalisation to -16 LUFS, the usual target for speech.
 # Quiet phone recordings come out at a consistent level, which keeps Whisper's

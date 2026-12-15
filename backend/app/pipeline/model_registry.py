@@ -22,7 +22,9 @@ from typing import Literal
 
 from app.pipeline.errors import MissingTokenError, ModelNotAvailableError
 
-DOWNLOAD_HINT = "Run this first: uv run python -m app.download_models"
+DOWNLOAD_HINT = (
+    "Run this first: uv run python -m app.download_models (add --language en for English)"
+)
 
 # --------------------------------------------------------------------------
 # Transcription (Whisper)
@@ -40,6 +42,7 @@ class WhisperModelSpec:
     format: Literal["ctranslate2", "transformers"]
     download_gb: float
     subfolder: str = ""  # where the CTranslate2 files sit inside the repo
+    french_only: bool = False  # fine-tuned on French: cannot transcribe English
 
 
 WHISPER_MODELS: dict[str, WhisperModelSpec] = {
@@ -53,6 +56,7 @@ WHISPER_MODELS: dict[str, WhisperModelSpec] = {
             format="ctranslate2",
             subfolder="ctranslate2",
             download_gb=3.1,
+            french_only=True,
         ),
         WhisperModelSpec(
             id="large-v3",
@@ -78,10 +82,13 @@ WHISPER_MODELS: dict[str, WhisperModelSpec] = {
             repo_id="eustlb/distil-large-v3-fr",
             format="transformers",
             download_gb=1.5,
+            french_only=True,
         ),
     )
 }
 DEFAULT_WHISPER_MODEL = "bofenghuang/whisper-large-v3-french"
+# The default model only knows French; English uses the best multilingual one.
+ENGLISH_WHISPER_MODEL = "large-v3"
 
 # Files faster-whisper needs. preprocessor_config.json matters: large-v3 models
 # use 128 mel bins, and without it faster-whisper would assume 80.
@@ -178,21 +185,21 @@ def diarization_model_path(model_id: str, *, token: str | None, download: bool =
 # --------------------------------------------------------------------------
 
 
-def align_model_ready() -> bool:
-    """True if WhisperX's default French alignment model is in the torch cache."""
+def align_model_ready(language: str = "fr") -> bool:
+    """True if WhisperX's default alignment model for `language` is in the torch cache."""
     import torch
     import torchaudio
     from whisperx.alignment import DEFAULT_ALIGN_MODELS_TORCH
 
-    bundle = getattr(torchaudio.pipelines, DEFAULT_ALIGN_MODELS_TORCH["fr"])
+    bundle = getattr(torchaudio.pipelines, DEFAULT_ALIGN_MODELS_TORCH[language])
     filename = Path(bundle._path).name  # same name torch.hub uses for its cache file
     return (Path(torch.hub.get_dir()) / "checkpoints" / filename).is_file()
 
 
-def download_align_model() -> None:
+def download_align_model(language: str = "fr") -> None:
     import whisperx
 
-    whisperx.load_align_model(language_code="fr", device="cpu")
+    whisperx.load_align_model(language_code=language, device="cpu")
 
 
 def sentence_splitter_ready() -> bool:

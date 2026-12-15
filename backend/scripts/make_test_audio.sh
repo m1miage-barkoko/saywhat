@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Regenerates the bundled test recordings: French dialogues between two synthetic
-# voices, with light background noise, encoded like a phone recording.
+# Regenerates the bundled test recordings: dialogues between two synthetic voices,
+# with light background noise, encoded like a phone recording (or a video).
 #
 #   tests/data/dialogue_fr.m4a     ~32 s, everyday words
 #   tests/data/vocabulary_fr.m4a   ~27 s, rare names and jargon (context and vocabulary)
+#   tests/data/dialogue_en.mp4     English, as a video with a black picture
 #
-# Usage: scripts/make_test_audio.sh [dialogue|vocabulary]   (default: both)
+# Usage: scripts/make_test_audio.sh [dialogue|vocabulary|english]   (default: all)
 #
-# Requires macOS (`say` with the French voices "Thomas" and "Amélie") and ffmpeg.
+# Requires macOS (`say` with the voices "Thomas", "Amélie", "Daniel" and
+# "Samantha") and ffmpeg with libx264.
 # The generated files are committed, so other platforms never need to run this.
 # Each has a reference transcript next to it (same name, .txt); to benchmark real
 # recordings, see app/benchmark.py.
@@ -40,6 +42,17 @@ vocabulary_lines=(
   "B|Entendu, je vous l'envoie ce soir avec le devis de Manutan."
 )
 
+english_lines=(
+  "A|Hi Emma, about the delivery on Tuesday, where are we?"
+  "B|Hi. We will need two pallets, and the truck arrives around ten o'clock."
+  "A|Okay. Has the customer confirmed the address of the new warehouse?"
+  "B|Not yet. I will call them this afternoon and send you an email."
+  "A|Great. Don't forget the invoice, the amount is twelve hundred dollars."
+  "B|Noted. Let's talk again on Thursday to catch up."
+  "A|Sounds good, thanks and have a nice day."
+  "B|Thanks, see you Thursday."
+)
+
 # make_dialogue OUTPUT NOISE_SEED "A|line" "B|line"…
 make_dialogue() {
   local out="$1" seed="$2"
@@ -55,6 +68,7 @@ make_dialogue() {
     speaker="${entry%%|*}"
     text="${entry#*|}"
     voice="$voice_a"; [[ "$speaker" == "B" ]] && voice="$voice_b"
+    [[ "${out%.*}" == *_en ]] && { voice="Daniel"; [[ "$speaker" == "B" ]] && voice="Samantha"; }
     say -v "$voice" -o "$dir/$i.aiff" "$text"
     ffmpeg -nostdin -loglevel error -i "$dir/$i.aiff" -ar 22050 -ac 1 "$dir/$i.wav"
     printf "file '%s'\nfile '%s'\n" "$dir/$i.wav" "$dir/pause.wav" >> "$concat_list"
@@ -78,4 +92,13 @@ if [[ "$what" == "all" || "$what" == "dialogue" ]]; then
 fi
 if [[ "$what" == "all" || "$what" == "vocabulary" ]]; then
   make_dialogue tests/data/vocabulary_fr.m4a 7 "${vocabulary_lines[@]}"
+fi
+if [[ "$what" == "all" || "$what" == "english" ]]; then
+  # Same audio as a phone recording, then wrapped in a video: SayWhat must take
+  # the sound track of a video file.
+  make_dialogue "$tmp/dialogue_en.m4a" 11 "${english_lines[@]}"
+  ffmpeg -nostdin -loglevel error -y -f lavfi -i color=c=black:s=320x180:r=5 \
+    -i "$tmp/dialogue_en.m4a" -map 0:v -map 1:a -c:v libx264 -tune stillimage \
+    -c:a copy -shortest tests/data/dialogue_en.mp4
+  echo "Written: tests/data/dialogue_en.mp4"
 fi

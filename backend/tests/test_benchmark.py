@@ -34,6 +34,16 @@ def test_no_baseline_means_no_regression():
     assert benchmark.regressions(Score(100, 50, 0.1), None) == []
 
 
+def test_a_name_ending_in_en_is_an_english_case(tmp_path):
+    for name in ("talk_en.mp4", "talk_en.txt", "call.m4a", "call.txt"):
+        (tmp_path / name).touch()
+
+    assert {case.name: case.language for case in benchmark.find_cases(tmp_path)} == {
+        "call": "fr",
+        "talk_en": "en",
+    }
+
+
 def test_a_case_can_bring_its_own_context_and_vocabulary(tmp_path):
     for name in ("call.m4a", "call.txt", "call.context.txt", "call.vocab.txt"):
         (tmp_path / name).touch()

@@ -7,7 +7,7 @@ import soundfile as sf
 
 from app.pipeline import convert
 from app.pipeline.errors import AudioConversionError
-from tests.conftest import DIALOGUE, requires_ffmpeg
+from tests.conftest import DIALOGUE, ENGLISH_VIDEO, requires_ffmpeg
 
 pytestmark = requires_ffmpeg
 
@@ -47,6 +47,14 @@ def test_amr(tmp_path):
     dst = convert.to_wav(src, tmp_path / "out.wav")
 
     assert sf.info(dst).duration == pytest.approx(2.0, abs=0.05)
+
+
+def test_video_gives_its_sound_track(tmp_path):
+    dst = convert.to_wav(ENGLISH_VIDEO, tmp_path / "out.wav")
+
+    info = sf.info(dst)
+    assert (info.samplerate, info.channels) == (16_000, 1)
+    assert info.duration == pytest.approx(convert.probe(ENGLISH_VIDEO).duration, abs=0.1)
 
 
 def test_original_is_never_modified(tmp_path):

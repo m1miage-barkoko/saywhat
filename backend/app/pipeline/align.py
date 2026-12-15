@@ -1,4 +1,4 @@
-"""Word-level timestamps by forced alignment with a French wav2vec2 model.
+"""Word-level timestamps by forced alignment with a wav2vec2 model of the language.
 
 Whisper's own timestamps are only accurate to about a second. Forced alignment
 matches each character of the transcript against a phonetic model of the audio,
@@ -14,21 +14,20 @@ import numpy as np
 from app.pipeline.base import ProgressCallback
 from app.pipeline.types import AlignedSegment, RawSegment, Word
 
-LANGUAGE = "fr"
-
 
 class WhisperXAligner:
-    def __init__(self, device: str, model_name: str | None = None) -> None:
+    def __init__(self, device: str, language: str = "fr", model_name: str | None = None) -> None:
         import whisperx
         from whisperx.alignment import DEFAULT_ALIGN_MODELS_TORCH
 
-        # model_name=None → WhisperX's default for French (torchaudio's VoxPopuli
-        # wav2vec2 base, ~360 MB).
+        # model_name=None → WhisperX's default for the language (torchaudio's
+        # wav2vec2 base, ~360 MB: VoxPopuli for French, LibriSpeech for English).
         self._model, self._metadata = whisperx.load_align_model(
-            language_code=LANGUAGE, device=device, model_name=model_name
+            language_code=language, device=device, model_name=model_name
         )
         self._device = device
-        self.name = model_name or DEFAULT_ALIGN_MODELS_TORCH[LANGUAGE]
+        self.language = language
+        self.name = model_name or DEFAULT_ALIGN_MODELS_TORCH[language]
 
     def align(
         self,

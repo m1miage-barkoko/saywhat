@@ -1,6 +1,7 @@
 """Command-line pipeline (milestone 1).
 
     uv run python -m app.pipeline enregistrement.m4a [options]
+    uv run python -m app.pipeline talk.mp4 --language en
 
 Prints the transcript on stdout (speaker-labelled with --diarize), progress on stderr, and writes
 the full result (words, timestamps, speakers) as JSON, plus the transcript as
@@ -21,7 +22,13 @@ from app.config import Settings, get_settings
 from app.pipeline.context import merge_terms, read_vocabulary
 from app.pipeline.errors import PipelineError
 from app.pipeline.model_registry import WHISPER_MODELS
-from app.pipeline.runner import STEP_LABELS, STEPS, LocalModels, TranscriptionPipeline
+from app.pipeline.runner import (
+    STEP_LABELS,
+    STEPS,
+    LocalModels,
+    TranscriptionPipeline,
+    whisper_model_for,
+)
 from app.pipeline.segments import format_plain_text, format_transcript
 from app.pipeline.types import ProcessingOptions
 
@@ -53,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
             context=context,
             vocabulary=vocabulary,
             remove_hallucinations=not args.raw,
+            language=args.language,
         )
     except ValidationError as exc:
         parser.error("; ".join(err["msg"].removeprefix("Value error, ") for err in exc.errors()))
@@ -68,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
         cpu_threads=settings.cpu_threads,
     )
     print(f"Hardware: {device.description}", file=sys.stderr)
-    print(f"Model: {options.whisper_model or settings.whisper_model}", file=sys.stderr)
+    print(f"Model: {whisper_model_for(options, settings)}", file=sys.stderr)
     if options.context:
         print(f"Context: {options.context.strip()}", file=sys.stderr)
     if vocabulary:
@@ -144,11 +152,21 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m app.pipeline",
         description=(
-            "Transcribe a French recording, and separate the speakers on request. "
+            "Transcribe a French (or English) recording or video, and separate the "
+            "speakers on request. "
             "Everything runs on this computer."
         ),
     )
-    parser.add_argument("input", type=Path, help="audio file (m4a, mp3, wav, ogg, amr, 3gp…)")
+    parser.add_argument(
+        "input", type=Path, help="audio or video file (m4a, mp3, wav, ogg, amr, mp4, mov…)"
+    )
+    parser.add_argument(
+        "--language",
+        choices=["fr", "en"],
+        default="fr",
+        help="language spoken (default: fr). English uses Whisper large-v3 and no "
+        "vocabulary folder",
+    )
     parser.add_argument(
         "-o",
         "--output",
@@ -214,7 +232,8 @@ def _vocabulary(args: argparse.Namespace, settings: Settings) -> tuple[list[str]
     """Terms from --vocab first (the most specific), then from the vocabulary folder."""
     paths = list(args.vocab or [])
     folder = settings.vocabulary_folder
-    if not args.no_vocabulary_folder and folder.is_dir():
+    # The folder holds the vocabulary of French meetings: not for English recordings.
+    if not args.no_vocabulary_folder and args.language == "fr" and folder.is_dir():
         paths.append(folder)
     groups = [read_vocabulary(path) for path in paths]
     used = [path.name for path, terms in zip(paths, groups, strict=True) if terms]

@@ -11,7 +11,7 @@ import pytest
 from app.pipeline.errors import ModelNotAvailableError
 from app.pipeline.segments import merge_consecutive
 from app.pipeline.types import ProcessingOptions
-from tests.conftest import DIALOGUE
+from tests.conftest import DIALOGUE, ENGLISH_VIDEO
 
 pytestmark = pytest.mark.models
 
@@ -23,9 +23,9 @@ EXPECTED_TURNS = [
 ]  # fmt: skip
 
 
-def run(pipeline, tmp_path, **options):
+def run(pipeline, tmp_path, src=DIALOGUE, **options):
     try:
-        return pipeline.run(DIALOGUE, tmp_path, ProcessingOptions(**options))
+        return pipeline.run(src, tmp_path, ProcessingOptions(**options))
     except ModelNotAvailableError as exc:
         pytest.skip(str(exc))
 
@@ -50,3 +50,14 @@ def test_without_denoising_or_diarization(pipeline, tmp_path):
     assert all(keyword in text for keyword in EXPECTED_TURNS)
     words = [w for s in result.transcript.segments for w in s.words]
     assert sum(w.start is not None for w in words) / len(words) > 0.9  # word timestamps
+
+
+def test_english_video(pipeline, tmp_path):
+    transcript = run(pipeline, tmp_path, ENGLISH_VIDEO, language="en").transcript
+
+    assert transcript.language == "en"
+    assert transcript.info.whisper_model == "large-v3"
+    text = " ".join(s.text for s in transcript.segments).lower()
+    assert all(word in text for word in ("delivery", "pallets", "warehouse", "invoice"))
+    words = [w for s in transcript.segments for w in s.words]
+    assert sum(w.start is not None for w in words) / len(words) > 0.9  # English alignment
